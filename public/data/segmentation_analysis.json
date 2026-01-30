@@ -1,0 +1,47 @@
+{
+  "Global": {
+    "By Technology": {},
+    "By Resin / Chemistry Type": {},
+    "By End-Use Application": {},
+    "By Region": {
+      "North America": {
+        "U.S.": {},
+        "Canada": {}
+      },
+      "Europe": {
+        "U.K.": {},
+        "Germany": {},
+        "France": {},
+        "Italy": {},
+        "Spain": {},
+        "Russia": {},
+        "Rest of Europe": {}
+      },
+      "Asia Pacific": {
+        "China": {},
+        "Japan": {},
+        "India": {},
+        "Australia": {},
+        "ASEAN": {},
+        "South Korea": {},
+        "Rest of Asia Pacific": {}
+      },
+      "Latin America": {
+        "Brazil": {},
+        "Mexico": {},
+        "Argentina": {},
+        "Rest of Latin America": {}
+      },
+      "Middle East": {
+        "GCC": {},
+        "Israel": {},
+        "Rest of Middle East": {}
+      },
+      "Africa": {
+        "North Africa": {},
+        "Central Africa": {},
+        "South Africa": {}
+      }
+    }
+  }
+}
