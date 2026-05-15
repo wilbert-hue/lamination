@@ -65,25 +65,37 @@ export function getFirstLevelSegments(
   const hierarchy = segmentDimension.hierarchy || {}
   const allSegments = segmentDimension.items || []
 
-  // Find root segments (those that are parents but not children of any other segment)
-  const allChildren = new Set(Object.values(hierarchy).flat())
+  // Find root segments (parents not appearing as children, plus self-referencing leaf nodes)
+  const allChildren = new Set<string>()
+  const selfReferencingItems = new Set<string>()
+
+  Object.entries(hierarchy).forEach(([parent, children]) => {
+    if (Array.isArray(children)) {
+      children.forEach(child => {
+        if (child === parent && children.length === 1) {
+          selfReferencingItems.add(child)
+        } else {
+          allChildren.add(child)
+        }
+      })
+    }
+  })
+
   const firstLevelSegments: string[] = []
 
-  // Add all segments that have children but are not children themselves
   Object.keys(hierarchy).forEach(parent => {
-    if (!allChildren.has(parent) && hierarchy[parent].length > 0) {
+    if ((!allChildren.has(parent) || selfReferencingItems.has(parent)) && hierarchy[parent].length > 0) {
       firstLevelSegments.push(parent)
     }
   })
 
-  // Also add standalone segments that are neither parents nor children
   allSegments.forEach(segment => {
-    if (!allChildren.has(segment) && !hierarchy[segment]) {
+    if ((!allChildren.has(segment) || selfReferencingItems.has(segment)) && !hierarchy[segment]) {
       firstLevelSegments.push(segment)
     }
   })
 
-  return firstLevelSegments.sort()
+  return [...new Set(firstLevelSegments)].sort()
 }
 
 /**
@@ -210,7 +222,7 @@ export function createTopMarketFilters(data: ComparisonData | null): Partial<Fil
     viewMode: 'geography-mode', // Geography on X-axis, segments as series
     geographies: topRegions,
     segments: firstLevelSegments,
-    segmentType: firstSegmentType || 'By Drug Class',
+    segmentType: firstSegmentType || 'By Technology',
     yearRange: [2024, 2028],
     dataType: 'value'
   }
@@ -238,7 +250,7 @@ export function createGrowthLeadersFilters(data: ComparisonData | null): Partial
     viewMode: 'geography-mode', // Geography on X-axis, segments as series
     geographies: topRegions,
     segments: firstLevelSegments,
-    segmentType: firstSegmentType || 'By Drug Class',
+    segmentType: firstSegmentType || 'By Technology',
     yearRange: [2024, 2032],
     dataType: 'value'
   }
@@ -266,7 +278,7 @@ export function createEmergingMarketsFilters(data: ComparisonData | null): Parti
     viewMode: 'geography-mode', // Geography on X-axis, segments as series
     geographies: topCountries,
     segments: firstLevelSegments,
-    segmentType: firstSegmentType || 'By Drug Class',
+    segmentType: firstSegmentType || 'By Technology',
     yearRange: [2024, 2032],
     dataType: 'value'
   }

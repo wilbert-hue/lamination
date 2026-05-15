@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useDashboardStore } from '@/lib/store'
+import { filterHierarchyByGeographies } from '@/lib/filter-hierarchy-utils'
 import { GeographyMultiSelect } from './GeographyMultiSelect'
 import { BusinessTypeFilter } from './BusinessTypeFilter'
 import { YearRangeSlider } from './YearRangeSlider'
@@ -18,7 +19,7 @@ interface SelectedSegmentItem {
 export function EnhancedFilterPanel() {
   const { data, filters, updateFilters } = useDashboardStore()
   const [selectedSegmentType, setSelectedSegmentType] = useState<string>(
-    filters.segmentType || (data?.dimensions?.segments ? Object.keys(data.dimensions.segments)[0] : 'By Drug Class')
+    filters.segmentType || (data?.dimensions?.segments ? Object.keys(data.dimensions.segments)[0] : 'By Technology')
   )
   const [selectedSegments, setSelectedSegments] = useState<SelectedSegmentItem[]>([])
   const [currentSegmentSelection, setCurrentSegmentSelection] = useState<string>('')
@@ -179,7 +180,25 @@ export function EnhancedFilterPanel() {
     return []
   }
   
-  const hierarchicalOptions = getHierarchicalOptions()
+  const filteredHierarchy = useMemo(
+    () => filterHierarchyByGeographies(hierarchy, filters.geographies, selectedSegmentType),
+    [hierarchy, filters.geographies, selectedSegmentType]
+  )
+
+  // Reset cascade when geography filter invalidates the current path
+  useEffect(() => {
+    if (cascadePath.length === 0) return
+    const level0Options = Object.keys(filteredHierarchy)
+    const isValid = cascadePath.every((segment, index) => {
+      if (index === 0) return level0Options.includes(segment)
+      const parent = cascadePath[index - 1]
+      return (filteredHierarchy[parent] || []).includes(segment)
+    })
+    if (!isValid) {
+      setCascadePath([])
+      setCurrentSegmentSelection('')
+    }
+  }, [filteredHierarchy, cascadePath])
   
   // Add segment to selection
   const handleAddSegment = () => {
@@ -423,7 +442,7 @@ export function EnhancedFilterPanel() {
             // Hierarchical segments - use cascade filter
             <>
               <CascadeFilter
-                hierarchy={hierarchy}
+                hierarchy={filteredHierarchy}
                 selectedPath={cascadePath}
                 onSelectionChange={(path) => {
                   setCascadePath(path)
