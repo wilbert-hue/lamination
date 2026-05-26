@@ -4,6 +4,12 @@
  */
 
 import type { ComparisonData, DataRecord, Metadata, GeographyDimension, SegmentDimension, SegmentHierarchy } from './types'
+import {
+  GEOGRAPHY_REGIONS,
+  REGION_COUNTRIES,
+  buildOrderedGeographyList,
+  getAllCountries,
+} from './geography-hierarchy'
 import fs from 'fs/promises'
 import path from 'path'
 
@@ -1245,37 +1251,37 @@ export async function processJsonDataAsync(
       throw new Error('No geographies found in any data source. Please check your JSON structure.')
     }
 
-    // Extract regions from "By Region" segment type as additional geographies
-    // This allows filtering by region (Middle East, Latin America, etc.) in the geography dropdown
-    const regionGeographies: string[] = []
-    for (const topGeo of geographies) {
-      const geoData = structureData[topGeo]
-      if (geoData && typeof geoData === 'object') {
-        // Look for "By Region" segment type
-        const byRegionData = geoData['By Region']
-        if (byRegionData && typeof byRegionData === 'object') {
-          // Extract region names (first level keys under "By Region")
-          const regions = Object.keys(byRegionData).filter(key => {
-            const value = byRegionData[key]
+    // Merge in region & country keys from value data (top-level geography keys)
+    const valueGeoKeys =
+      valueData && typeof valueData === 'object'
+        ? Object.keys(valueData).filter((key) => {
+            const value = valueData[key]
             return value && typeof value === 'object' && !Array.isArray(value)
           })
-          regions.forEach(region => {
-            if (!regionGeographies.includes(region) && !geographies.includes(region)) {
-              regionGeographies.push(region)
-            }
-          })
+        : []
+
+    const geographySet = new Set([...geographies, ...valueGeoKeys])
+    geographies = Array.from(geographySet)
+
+    // Build region → countries map (only countries present in data)
+    const countriesMap: Record<string, string[]> = {}
+    const regionsInData: string[] = []
+
+    for (const region of GEOGRAPHY_REGIONS) {
+      const countries = (REGION_COUNTRIES[region] || []).filter((c) => geographySet.has(c))
+      if (geographySet.has(region) || countries.length > 0) {
+        regionsInData.push(region)
+        if (countries.length > 0) {
+          countriesMap[region] = countries
         }
       }
     }
 
-    // Add regions to geographies list
-    if (regionGeographies.length > 0) {
-      console.log(`Found ${regionGeographies.length} regions from "By Region":`, regionGeographies)
-      geographies = [...geographies, ...regionGeographies]
-    }
+    // Ordered list for filters: Global, then each region and its countries
+    const orderedGeographies = buildOrderedGeographyList(geographies)
+    const allGeographies = Array.from(new Set([...orderedGeographies, ...geographies]))
 
-    console.log(`Found ${geographies.length} total geographies:`, geographies)
-    const geographySet = new Set(geographies)
+    console.log(`Found ${allGeographies.length} total geographies (hierarchical):`, allGeographies)
     
     // Extract segment types from segmentation data (second level keys)
     console.log('Extracting segment types from segmentation data...')
@@ -1292,16 +1298,16 @@ export async function processJsonDataAsync(
     }
     console.log(`Found ${segmentTypes.size} segment types:`, Array.from(segmentTypes))
     
-    // Build geography dimension - truly dynamic, no assumptions about structure
-    // All geographies go into all_geographies, regardless of whether they're global, regions, or countries
     const geographyDimension: GeographyDimension = {
-      global: geographies.length === 1 ? geographies : [], // If only one geography, treat as global
-      regions: [], // Will be populated dynamically if needed
-      countries: {}, // Will be populated dynamically if needed
-      all_geographies: geographies // All geographies from the data
+      global: geographySet.has('Global') ? ['Global'] : [],
+      regions: regionsInData,
+      countries: countriesMap,
+      all_geographies: allGeographies,
     }
-    
-    console.log(`Geography dimension built with ${geographies.length} geographies:`, geographies)
+
+    console.log(
+      `Geography dimension: ${regionsInData.length} regions, ${getAllCountries().filter((c) => geographySet.has(c)).length} countries`
+    )
     
     // Process each segment type asynchronously
     const segments: Record<string, SegmentDimension> = {}

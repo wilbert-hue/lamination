@@ -82,7 +82,13 @@ export interface FilterState {
   viewMode: 'segment-mode' | 'geography-mode' | 'matrix';
   businessType: 'B2B' | 'B2C' | undefined;
   aggregationLevel?: number | null; // Filter by aggregation level (1-6, null = all levels)
-  advancedSegments?: Array<{ type: string; segment: string; id: string }>; // Advanced segment selection with type info
+  advancedSegments?: Array<{
+    type: string
+    segment: string
+    id: string
+    /** Full cascade path, e.g. ["Food Packaging", "Solvent Based Adhesives"] for Cross Value */
+    segmentPath?: string[]
+  }>
   showLevel1Totals?: boolean; // Show Level 1 aggregated totals in geography mode
 }
 

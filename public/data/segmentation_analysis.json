@@ -1,10 +1,10 @@
 {
   "Global": {
     "By Technology": {
-      "Solvent Based adhesives": {},
-      "Solvent Free adhesives": {},
-      "Water Based adhesives": {},
-      "Heat Seal adhesives": {},
+      "Solvent Based Adhesives": {},
+      "Solvent Free Adhesives": {},
+      "Water Based Adhesives": {},
+      "Heat Seal Adhesives": {},
       "Cold Seal Adhesives": {}
     },
     "By Resin / Chemistry Type": {
@@ -22,53 +22,53 @@
       "Personal Care and Cosmetics": {},
       "Others (Pet Food Packaging, etc.)": {}
     },
-    "By End-Use Application Vs By Technology": {
+    "Cross Value": {
       "Food Packaging": {
-        "Solvent Based adhesives": {},
-        "Solvent Free adhesives": {},
-        "Water Based adhesives": {},
-        "Heat Seal adhesives": {},
+        "Solvent Based Adhesives": {},
+        "Solvent Free Adhesives": {},
+        "Water Based Adhesives": {},
+        "Heat Seal Adhesives": {},
         "Cold Seal Adhesives": {}
       },
       "Medical Packaging": {
-        "Solvent Based adhesives": {},
-        "Solvent Free adhesives": {},
-        "Water Based adhesives": {},
-        "Heat Seal adhesives": {},
+        "Solvent Based Adhesives": {},
+        "Solvent Free Adhesives": {},
+        "Water Based Adhesives": {},
+        "Heat Seal Adhesives": {},
         "Cold Seal Adhesives": {}
       },
       "Industrial Packaging": {
-        "Solvent Based adhesives": {},
-        "Solvent Free adhesives": {},
-        "Water Based adhesives": {},
-        "Heat Seal adhesives": {},
+        "Solvent Based Adhesives": {},
+        "Solvent Free Adhesives": {},
+        "Water Based Adhesives": {},
+        "Heat Seal Adhesives": {},
         "Cold Seal Adhesives": {}
       },
       "Consumer Goods": {
-        "Solvent Based adhesives": {},
-        "Solvent Free adhesives": {},
-        "Water Based adhesives": {},
-        "Heat Seal adhesives": {},
+        "Solvent Based Adhesives": {},
+        "Solvent Free Adhesives": {},
+        "Water Based Adhesives": {},
+        "Heat Seal Adhesives": {},
         "Cold Seal Adhesives": {}
       },
       "Personal Care and Cosmetics": {
-        "Solvent Based adhesives": {},
-        "Solvent Free adhesives": {},
-        "Water Based adhesives": {},
-        "Heat Seal adhesives": {},
+        "Solvent Based Adhesives": {},
+        "Solvent Free Adhesives": {},
+        "Water Based Adhesives": {},
+        "Heat Seal Adhesives": {},
         "Cold Seal Adhesives": {}
       },
       "Others (Pet Food Packaging, etc.)": {
-        "Solvent Based adhesives": {},
-        "Solvent Free adhesives": {},
-        "Water Based adhesives": {},
-        "Heat Seal adhesives": {},
+        "Solvent Based Adhesives": {},
+        "Solvent Free Adhesives": {},
+        "Water Based Adhesives": {},
+        "Heat Seal Adhesives": {},
         "Cold Seal Adhesives": {}
       }
     },
     "By Distribution Channel": {
       "Direct": {},
-      "Indirect Sales (Via Distributors)": {}
+      "Indirect Sales (Via Distributor Sales)": {}
     },
     "By Region": {
       "North America": {

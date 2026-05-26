@@ -3,6 +3,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useDashboardStore } from '@/lib/store'
 import { filterHierarchyByGeographies } from '@/lib/filter-hierarchy-utils'
+import {
+  advancedSegmentsToFilterSegmentNames,
+  formatAdvancedSegmentLabel,
+  getAdvancedSegmentId,
+} from '@/lib/segment-hierarchy-utils'
 import { GeographyMultiSelect } from './GeographyMultiSelect'
 import { BusinessTypeFilter } from './BusinessTypeFilter'
 import { YearRangeSlider } from './YearRangeSlider'
@@ -14,6 +19,7 @@ interface SelectedSegmentItem {
   type: string
   segment: string
   id: string
+  segmentPath?: string[]
 }
 
 export function EnhancedFilterPanel() {
@@ -25,30 +31,53 @@ export function EnhancedFilterPanel() {
   const [currentSegmentSelection, setCurrentSegmentSelection] = useState<string>('')
   const [cascadePath, setCascadePath] = useState<string[]>([])
 
-  // Initialize selectedSegments from store filters when data loads
+  // Sync selected segments from store (prefer advancedSegments — keeps full Cross Value paths)
   useEffect(() => {
-    if (data && filters.segments && filters.segments.length > 0 && filters.segmentType) {
-      // Convert store segments to SelectedSegmentItem format
-      // Deduplicate segments to prevent duplicate keys
+    if (!data || !filters.segmentType) return
+
+    const adv = filters.advancedSegments
+    if (adv && adv.length > 0) {
+      setSelectedSegments(
+        adv.map((seg) => ({
+          type: seg.type,
+          segment: seg.segment,
+          id: seg.id,
+          segmentPath: seg.segmentPath,
+        }))
+      )
+      return
+    }
+
+    if (filters.segments.length > 0) {
       const seen = new Set<string>()
       const segmentsFromStore: SelectedSegmentItem[] = []
-      
-      filters.segments.forEach((segment) => {
-        const id = `${filters.segmentType}::${segment}`
-        // Only add if we haven't seen this segment+type combination
+
+      filters.segments.forEach((label) => {
+        const id = `${filters.segmentType}::${label}`
         if (!seen.has(id)) {
           seen.add(id)
-          segmentsFromStore.push({
-            type: filters.segmentType,
-            segment: segment,
-            id: id
-          })
+          const arrowIdx = label.indexOf(' → ')
+          if (arrowIdx > 0) {
+            const parts = label.split(' → ')
+            segmentsFromStore.push({
+              type: filters.segmentType,
+              segment: parts[parts.length - 1],
+              id,
+              segmentPath: parts,
+            })
+          } else {
+            segmentsFromStore.push({
+              type: filters.segmentType,
+              segment: label,
+              id,
+            })
+          }
         }
       })
-      
+
       setSelectedSegments(segmentsFromStore)
     }
-  }, [data, filters.segments, filters.segmentType])
+  }, [data, filters.advancedSegments, filters.segments, filters.segmentType])
 
   // Update when filters change
   useEffect(() => {
@@ -200,46 +229,52 @@ export function EnhancedFilterPanel() {
     }
   }, [filteredHierarchy, cascadePath])
   
-  // Add segment to selection
+  const pushSelectedSegments = (updated: SelectedSegmentItem[]) => {
+    setSelectedSegments(updated)
+    updateFilters({
+      segments: advancedSegmentsToFilterSegmentNames(updated),
+      segmentType: selectedSegmentType || '',
+      advancedSegments: updated,
+      aggregationLevel:
+        filters.aggregationLevel !== undefined ? filters.aggregationLevel : null,
+    } as any)
+  }
+
+  // Add segment to selection (flat segments without cascade)
   const handleAddSegment = () => {
     if (!currentSegmentSelection) return
-    
-    const id = `${selectedSegmentType}::${currentSegmentSelection}`
-    // Check if this exact segment+type combination already exists
-    const exists = selectedSegments.find(s => s.segment === currentSegmentSelection && s.type === selectedSegmentType)
-    
+
+    const path =
+      cascadePath.length > 0 ? cascadePath : [currentSegmentSelection]
+    const segmentToAdd = path[path.length - 1]
+    const id = getAdvancedSegmentId(selectedSegmentType, segmentToAdd, path)
+
+    const exists = selectedSegments.some(
+      (s) =>
+        s.type === selectedSegmentType &&
+        (s.id === id ||
+          JSON.stringify(s.segmentPath || [s.segment]) === JSON.stringify(path))
+    )
+
     if (!exists) {
-      const newSegment = {
-        type: selectedSegmentType,
-        segment: currentSegmentSelection,
-        id: id
-      }
-      
-      const updated = [...selectedSegments, newSegment]
-      setSelectedSegments(updated)
-      
-      // Update store with segment names AND the full advanced segments data
-      updateFilters({ 
-        segments: updated.map(s => s.segment) || [],
-        segmentType: selectedSegmentType || '', // Keep this for compatibility
-        advancedSegments: updated || [], // Pass the full segment+type data
-        aggregationLevel: filters.aggregationLevel !== undefined ? filters.aggregationLevel : null // Preserve aggregation level
-      } as any)
+      pushSelectedSegments([
+        ...selectedSegments,
+        {
+          type: selectedSegmentType,
+          segment: segmentToAdd,
+          id,
+          segmentPath: path.length > 1 ? path : undefined,
+        },
+      ])
     }
-    
-    // Clear current selection after adding
+
+    setCascadePath([])
     setCurrentSegmentSelection('')
   }
 
   // Remove a segment
   const handleRemoveSegment = (id: string) => {
-    const updated = selectedSegments.filter(s => s.id !== id)
-    setSelectedSegments(updated)
-    updateFilters({ 
-      segments: updated.map(s => s.segment) || [],
-      advancedSegments: updated || [], // Pass the full segment+type data
-      aggregationLevel: filters.aggregationLevel !== undefined ? filters.aggregationLevel : null // Preserve aggregation level
-    } as any)
+    pushSelectedSegments(selectedSegments.filter((s) => s.id !== id))
   }
 
   // Clear all segments
@@ -461,36 +496,37 @@ export function EnhancedFilterPanel() {
               {cascadePath.length > 0 && (
                 <button
                   onClick={() => {
-                    // Use the last item in the path as the segment
                     const segmentToAdd = cascadePath[cascadePath.length - 1]
-                    if (segmentToAdd) {
-                      const id = `${selectedSegmentType}::${segmentToAdd}`
-                      // Check if this exact segment+type combination already exists
-                      const exists = selectedSegments.find(s => s.segment === segmentToAdd && s.type === selectedSegmentType)
-                      
-                      if (!exists) {
-                        const newSegment = {
+                    if (!segmentToAdd) return
+
+                    const path = [...cascadePath]
+                    const id = getAdvancedSegmentId(
+                      selectedSegmentType,
+                      segmentToAdd,
+                      path
+                    )
+                    const exists = selectedSegments.some(
+                      (s) =>
+                        s.type === selectedSegmentType &&
+                        (s.id === id ||
+                          JSON.stringify(s.segmentPath || [s.segment]) ===
+                            JSON.stringify(path))
+                    )
+
+                    if (!exists) {
+                      pushSelectedSegments([
+                        ...selectedSegments,
+                        {
                           type: selectedSegmentType,
                           segment: segmentToAdd,
-                          id: id
-                        }
-                        
-                        const updated = [...selectedSegments, newSegment]
-                        setSelectedSegments(updated)
-                        
-                        console.log('🔧 EnhancedFilterPanel: Cascade selection, preserving aggregationLevel:', filters.aggregationLevel)
-                        updateFilters({ 
-                          segments: updated.map(s => s.segment) || [],
-                          segmentType: selectedSegmentType || '',
-                          advancedSegments: updated || [],
-                          aggregationLevel: filters.aggregationLevel !== undefined ? filters.aggregationLevel : null // Preserve aggregation level
-                        } as any)
-                      }
-                      
-                      // Clear cascade selection after adding
-                      setCascadePath([])
-                      setCurrentSegmentSelection('')
+                          id,
+                          segmentPath: path,
+                        },
+                      ])
                     }
+
+                    setCascadePath([])
+                    setCurrentSegmentSelection('')
                   }}
                   className="w-full mt-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
@@ -518,14 +554,16 @@ export function EnhancedFilterPanel() {
               </button>
             </div>
             <div className="space-y-1">
-              {selectedSegments.map(({ type, segment, id }, index) => (
+              {selectedSegments.map(({ type, segment, id, segmentPath }, index) => (
                 <div
                   key={`${id}-${index}`}
                   className="flex items-center justify-between p-2 bg-white rounded border border-green-200"
                 >
                   <div className="text-xs">
                     <span className="font-medium text-black">{type}:</span>
-                    <span className="ml-2 text-black">{segment}</span>
+                    <span className="ml-2 text-black">
+                      {formatAdvancedSegmentLabel({ type, segment, id, segmentPath })}
+                    </span>
                   </div>
                   <button
                     onClick={() => handleRemoveSegment(id)}

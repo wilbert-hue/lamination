@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "import-data": "node scripts/import-from-excel.js"
   },
   "dependencies": {
     "@radix-ui/react-select": "^2.2.6",
